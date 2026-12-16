@@ -11,14 +11,14 @@
 //! disk; it never touches a running game.
 
 use awpy::{cell_to_world, Parser};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::Path;
 
 /// Units are Hammer units; angles are degrees; ticks are demo ticks.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DemoAnalysis {
     pub file_name: String,
@@ -36,7 +36,7 @@ pub struct DemoAnalysis {
     pub warnings: Vec<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RoundInfo {
     pub number: i32,
@@ -48,7 +48,7 @@ pub struct RoundInfo {
 
 /// A spawn position, read from every player's position at the last tick of
 /// freeze time (players cannot move during freeze time).
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpawnPoint {
     pub side: String,
@@ -59,7 +59,7 @@ pub struct SpawnPoint {
     pub sightings: u32,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Throw {
     pub round: i32,
@@ -425,6 +425,7 @@ pub fn analyze(path: &Path) -> Result<DemoAnalysis, DemoError> {
     // Assemble throws.
     let mut used: HashSet<usize> = HashSet::new();
     let mut throws = vec![];
+    let mut bot_throws = 0;
     for s in &shots {
         let Some(grenade) = grenade_of_weapon(&s.weapon) else { continue };
         let (Some(x), Some(y), Some(z), Some(pitch), Some(yaw)) = (s.x, s.y, s.z, s.pitch, s.yaw) else { continue };
@@ -434,7 +435,12 @@ pub fn analyze(path: &Path) -> Result<DemoAnalysis, DemoError> {
             continue; // cannot throw during freeze time; ignore odd events
         }
         let release = [x, y, z];
-        let sid = s.steamid.filter(|v| *v != 0);
+        // Bots (Steam id 0) stand in for disconnected players: not pro data.
+        let Some(sid) = s.steamid.filter(|v| *v != 0) else {
+            bot_throws += 1;
+            continue;
+        };
+        let sid = Some(sid);
 
         // Matching trajectory: same thrower and grenade, appearing just after release.
         let traj_idx = trajs
@@ -548,6 +554,9 @@ pub fn analyze(path: &Path) -> Result<DemoAnalysis, DemoError> {
             spawn_index,
             spawn_distance,
         });
+    }
+    if bot_throws > 0 {
+        warnings.push(format!("{bot_throws} throw(s) by bots (standing in for a disconnected player) were skipped"));
     }
     let unmatched = throws.iter().filter(|t| t.land.is_none()).count();
     if unmatched > 0 {

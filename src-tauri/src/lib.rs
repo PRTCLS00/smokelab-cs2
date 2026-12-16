@@ -15,6 +15,7 @@ mod hotkeys;
 pub mod models;
 pub mod settings;
 pub mod srs;
+pub mod starter;
 mod state;
 mod window;
 
@@ -44,6 +45,10 @@ pub fn run() {
             let data_dir = app.path().app_data_dir()?;
             let database = db::Db::open(&data_dir.join("smokelab.sqlite"), data_dir.join("media"))
                 .map_err(|e| Box::<dyn std::error::Error>::from(e.to_string()))?;
+            // First launch: load the built-in parsed pro demos (a few hundred ms).
+            if let Err(e) = database.import_starter_once() {
+                log::warn!("starter data not loaded: {e}");
+            }
             let settings = settings::Settings::load(&database)
                 .map_err(|e| Box::<dyn std::error::Error>::from(e.to_string()))?;
             if let Some(w) = app.get_webview_window(window::MAIN) {
@@ -88,6 +93,7 @@ pub fn run() {
             commands::list_demo_imports,
             commands::set_demo_meta,
             commands::delete_demo_import,
+            commands::import_starter_pack,
             commands::record_attempt,
             commands::set_level,
             commands::training_overview,

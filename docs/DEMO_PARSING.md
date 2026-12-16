@@ -97,3 +97,19 @@ and pack. Result on 2026-12-16: 18 rounds, 315 grenades, 10 T spawns and 5 CT sp
 - The demo can't tell a jump-throw bind from a manual jump throw, or whether the player used a crosshair
   reference. That's what your screenshots add.
 - Spawn numbering is SmokeLab's own (north to south, then west to east, in the order spawns were first seen).
+
+## Built-in starter matches
+
+So the app isn't empty on first launch, it ships three pro matches already parsed with this same parser
+(`src-tauri/starter/`, loaded once on first launch; **Pro Lineups → Load the built-in pro matches** brings them
+back if removed). The demo files are public test files from the awpy project. Event and date were checked
+against public match pages on 2026-12-16 (dates in UTC):
+
+| Map | Match | Event | Date | Source |
+|---|---|---|---|---|
+| Mirage | B8 vs Team Vitality (5-13) | IEM Atlanta 2026 | 2026-05-13 | https://www.hltv.org/matches/2394170 |
+| Inferno | 9z vs PARIVISION (13-10), grand final | XSE Pro League 2026 | 2026-07-12 | https://www.hltv.org/matches/2395492 |
+| Nuke | RED Canids vs 9z (13-11) | BetBoom RUSH B! Summit 2026: Part Deux | 2026-02-28 | https://www.hltv.org/stats/matches/mapstatsid/221001/9z-vs-red-canids |
+
+The Nuke match server didn't set team names, so those throws have no team. Throws by bots (standing in for a
+disconnected player) are skipped. Everything is "Seen in pro demo"; none of it counts as verified.
