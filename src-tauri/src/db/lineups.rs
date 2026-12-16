@@ -125,7 +125,8 @@ impl Db {
         if f.user_only == Some(true) {
             push("l.origin = 'user'", None, &mut wh, &mut ps);
         }
-        if let Some(q) = f.search.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        // Every word must appear somewhere ("mid door smoke" finds "Smoke to Mid Doors").
+        for q in f.search.iter().flat_map(|s| s.split_whitespace()) {
             ps.push(format!("%{q}%").into());
             let n = ps.len();
             wh.push(format!("(l.title LIKE ?{n} OR d.name LIKE ?{n} OR l.tactical_purpose LIKE ?{n})"));
@@ -503,7 +504,7 @@ pub(crate) fn list_observations_where(
                 o.match_date, o.round_number, o.tick, o.throw_x, o.throw_y, o.throw_z, o.pitch, o.yaw,
                 o.land_x, o.land_y, o.land_z, o.demo_file, o.demo_sha256, o.source_url, l.uuid,
                 o.technique, o.throw_strength, o.airborne, o.crouched, o.speed, o.secs_after_freeze, o.flight_ms,
-                o.throw_place, o.land_place, o.spawn_distance, o.game_build
+                o.throw_place, o.land_place, o.spawn_distance, o.game_build, o.trajectory, o.land_elevation
          FROM pro_observations o LEFT JOIN lineups l ON l.id = o.lineup_id
          WHERE {clause} ORDER BY o.match_date DESC, o.round_number LIMIT 2000"
     );
@@ -545,6 +546,8 @@ pub(crate) fn list_observations_where(
             land_place: r.get(32)?,
             spawn_distance: r.get(33)?,
             game_build: r.get(34)?,
+            trajectory: r.get::<_, Option<String>>(35)?.and_then(|j| serde_json::from_str(&j).ok()),
+            land_elevation: r.get(36)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)

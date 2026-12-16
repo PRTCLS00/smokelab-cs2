@@ -44,6 +44,8 @@ export const api = {
   removeMedia: (mediaId: number) => call<void>("remove_media", { mediaId }),
   setMediaCrop: (mediaId: number, crop: string | null) => call<void>("set_media_crop", { mediaId, crop }),
   instantGrid: (mapId: string, side: T.Side) => call<T.InstantGrid>("instant_grid", { mapId, side }),
+  mapOutline: (mapId: string) => call<T.MapCell[]>("map_outline", { mapId }),
+  promoteObservation: (id: number) => call<number>("promote_observation", { id }),
   listObservations: (mapId?: string, unmatchedOnly = false) =>
     call<T.ProObservation[]>("list_observations", { mapId, unmatchedOnly }),
 

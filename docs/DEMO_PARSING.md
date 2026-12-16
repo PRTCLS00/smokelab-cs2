@@ -55,7 +55,28 @@ of those values; otherwise it says "not clear".
   These go straight into the Instant Smokes grid, linked to their spawn.
 - **Destinations** are created from the game's area name where the grenade landed, e.g. "Snipers Nest". Rename or
   split them in the map page for more precise spots.
+- **Elevated smokes**: SmokeLab measures how high a smoke settles above the floor below it (the highest spot
+  players walked within 96 units). At 48 units or more it sits on a ledge, a box or a door frame, like the
+  Dust II Mid Doors "waterfall" smoke. Those get "(elevated)" in the title, the Waterfall smokes category, a
+  note in Smoke quality, and they are named after the floor below them (so Mid Doors, not Middle).
 - Pro usage is the number of matching throws. "Most recent use" is the latest match date you entered.
+- **All other pro throws**: throws that are not a lineup yet are listed under the lineup grid on the Pro Lineups
+  page. The same filters and search apply, and **Make a lineup** turns one into a candidate right away.
+- Search matches every word separately: "mid door smoke" finds "Smoke to Mid Doors (elevated) from T Spawn".
+
+## Lineup page map
+
+Each lineup page shows an overhead view with where to stand, the recorded grenade path (sampled every 8 ticks)
+and where it lands. CS2 keeps its radar images inside packed game files, so instead of reading those the map is
+drawn from where players walked in your imported demos (32-unit squares, named with the game's area names). It
+fills in as you import more demos of a map. Floors near the throw height are drawn brighter.
+
+## Re-reading old imports
+
+Each import records the parser version. When SmokeLab reads demos differently (version 2 added grenade paths,
+landing height and the map outline), importing the same `.dem` again replaces the old import and keeps the
+tournament, date and link you typed. Lineups you added screenshots, notes or a favorite to are kept. The
+built-in starter matches are updated by themselves on the next launch.
 
 Everything created from a demo has status **Seen in pro demo** and origin **Pro demo**.
 

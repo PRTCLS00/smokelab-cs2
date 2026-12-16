@@ -165,6 +165,18 @@ export interface ProObservation {
   landPlace?: string | null;
   spawnDistance?: number | null;
   gameBuild?: number | null;
+  /** Recorded grenade path, world coordinates, about every 8 ticks. */
+  trajectory?: [number, number, number][] | null;
+  /** Landing height above the floor below it (48+ means it sits on something). */
+  landElevation?: number | null;
+}
+
+/** 32x32 unit square players walked on (x, y = world / 32), from parsed demos. */
+export interface MapCell {
+  x: number;
+  y: number;
+  z: number;
+  place: string;
 }
 
 /** What a demo doesn't record, supplied by you. */
@@ -199,6 +211,7 @@ export interface DemoImportResult {
   mapId?: string | null;
   demoImportId?: number | null;
   alreadyImported: boolean;
+  reparsed: boolean;
   teams: string[];
   rounds: number;
   throws: number;

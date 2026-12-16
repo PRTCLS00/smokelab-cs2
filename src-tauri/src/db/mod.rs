@@ -18,6 +18,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("001_init", include_str!("../../migrations/001_init.sql")),
     ("002_seed_maps", include_str!("../../migrations/002_seed_maps.sql")),
     ("003_demo_imports", include_str!("../../migrations/003_demo_imports.sql")),
+    ("004_outline_trajectories", include_str!("../../migrations/004_outline_trajectories.sql")),
 ];
 
 pub struct Db {

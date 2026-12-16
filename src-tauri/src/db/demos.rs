@@ -9,6 +9,10 @@ use std::collections::HashMap;
 
 /// Two spawn positions closer than this are the same spawn.
 const SAME_SPAWN: f64 = 16.0;
+/// Bump when the parser reads demos differently enough that old imports
+/// should be replaced when the same file is imported again.
+/// 2: grenade paths, landing height (elevated smokes), map outline.
+pub const PARSER_VERSION: i64 = 2;
 
 const TECHNIQUES: &[&str] = &[
     "left_click", "right_click", "left_right_click", "jump_throw", "run_jump_throw", "walk_jump_throw",
@@ -41,16 +45,101 @@ struct Candidate {
 }
 
 impl Db {
-    /// True when a demo with this SHA-256 was already imported.
-    pub fn demo_imported(&self, sha256: &str) -> AppResult<bool> {
-        Ok(self
-            .conn()
-            .query_row("SELECT 1 FROM demo_imports WHERE sha256=?1", [sha256], |_| Ok(()))
-            .optional()?
-            .is_some())
+    /// Where players walked on a map, from every parsed demo.
+    pub fn map_outline(&self, map_id: &str) -> AppResult<Vec<crate::demo::extract::MapCell>> {
+        let c = self.conn();
+        let mut st = c.prepare("SELECT cx, cy, z, COALESCE(place,'') FROM map_cells WHERE map_id=?1 ORDER BY z")?;
+        let rows = st.query_map([map_id], |r| {
+            Ok(crate::demo::extract::MapCell { x: r.get(0)?, y: r.get(1)?, z: r.get(2)?, place: r.get(3)? })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    /// Store one parsed demo. Re-importing the same file (same SHA-256) changes nothing.
+    /// Turn a single pro throw into a candidate lineup (for throws kept as
+    /// observations only). Returns the lineup id.
+    pub fn promote_observation(&self, obs_id: i64) -> AppResult<i64> {
+        let c = self.conn();
+        let tx = c.unchecked_transaction()?;
+        let row = tx
+            .query_row(
+                "SELECT map_id, side, grenade, player, throw_x, throw_y, throw_z, pitch, yaw, land_x, land_y, land_z,
+                        technique, airborne, crouched, speed, throw_place, land_place, land_elevation, lineup_id, round_number, tick
+                 FROM pro_observations WHERE id=?1",
+                [obs_id],
+                |r| {
+                    let f = |i: usize| -> rusqlite::Result<Option<f32>> { Ok(r.get::<_, Option<f64>>(i)?.map(|v| v as f32)) };
+                    let land = match (f(9)?, f(10)?, f(11)?) {
+                        (Some(x), Some(y), Some(z)) => Some([x, y, z]),
+                        _ => None,
+                    };
+                    let stand = [f(4)?.unwrap_or(0.0), f(5)?.unwrap_or(0.0), f(6)?.unwrap_or(0.0)];
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, Option<i64>>(19)?,
+                        Throw {
+                            round: r.get::<_, Option<i32>>(20)?.unwrap_or(0),
+                            tick: r.get::<_, Option<i32>>(21)?.unwrap_or(0),
+                            secs_after_freeze_end: None,
+                            player: r.get(3)?,
+                            steam_id: None,
+                            team: None,
+                            opponent: None,
+                            side: r.get::<_, Option<String>>(1)?.unwrap_or_else(|| "T".into()),
+                            grenade: r.get(2)?,
+                            release: stand,
+                            stand,
+                            pitch: f(7)?.unwrap_or(0.0),
+                            yaw: f(8)?.unwrap_or(0.0),
+                            airborne: r.get::<_, Option<i64>>(13)?.unwrap_or(0) != 0,
+                            crouched: r.get::<_, Option<i64>>(14)?.unwrap_or(0) != 0,
+                            walking: false,
+                            speed: f(15)?.unwrap_or(0.0),
+                            launch_speed: None,
+                            throw_strength: None,
+                            technique: r.get(12)?,
+                            land,
+                            detonate_tick: None,
+                            throw_place: r.get(16)?,
+                            land_place: r.get(17)?,
+                            land_elevation: f(18)?,
+                            trajectory: vec![],
+                            spawn_index: None,
+                            spawn_distance: None,
+                        },
+                    ))
+                },
+            )
+            .optional()?
+            .ok_or_else(|| AppError::NotFound(format!("pro throw {obs_id}")))?;
+        let (map_id, existing, t) = row;
+        if let Some(id) = existing {
+            return Ok(id);
+        }
+        let mut cache = HashMap::new();
+        let dest = match &t.land_place {
+            Some(p) => Some(destination_for(&tx, &map_id, p, &mut cache)?),
+            None => None,
+        };
+        let id = create_candidate(&tx, &map_id, &t, dest, None, &now())?;
+        tx.execute("UPDATE pro_observations SET lineup_id=?2 WHERE id=?1", params![obs_id, id])?;
+        tx.commit()?;
+        Ok(id)
+    }
+
+    /// Id, parser version and typed-in details of an imported demo.
+    pub fn stored_import(&self, sha256: &str) -> AppResult<Option<(i64, i64, DemoMeta)>> {
+        Ok(self
+            .conn()
+            .query_row(
+                "SELECT id, parser_version, tournament, match_date, source_url FROM demo_imports WHERE sha256=?1",
+                [sha256],
+                |r| Ok((r.get(0)?, r.get(1)?, DemoMeta { tournament: r.get(2)?, match_date: r.get(3)?, source_url: r.get(4)? })),
+            )
+            .optional()?)
+    }
+
+    /// Store one parsed demo. Re-importing the same file (same SHA-256) changes nothing,
+    /// unless it was read by an older parser version: then it is replaced.
     pub fn import_demo(&self, a: &DemoAnalysis, meta: &DemoMeta) -> AppResult<DemoImportResult> {
         let meta = validate_meta(meta)?;
         let mut res = DemoImportResult {
@@ -65,9 +154,20 @@ impl Db {
             .map_id_for_internal(&a.map_name)?
             .ok_or_else(|| AppError::invalid(format!("map {} is not in SmokeLab's map list", a.map_name)))?;
         res.map_id = Some(map_id.clone());
-        if self.demo_imported(&a.sha256)? {
-            res.already_imported = true;
-            return Ok(res);
+        let mut meta = meta;
+        if let Some((old_id, version, old_meta)) = self.stored_import(&a.sha256)? {
+            if version >= PARSER_VERSION {
+                res.already_imported = true;
+                return Ok(res);
+            }
+            // Read by an older parser: replace it, keeping what the person typed in.
+            meta = DemoMeta {
+                tournament: meta.tournament.or(old_meta.tournament),
+                match_date: meta.match_date.or(old_meta.match_date),
+                source_url: meta.source_url.or(old_meta.source_url),
+            };
+            self.delete_demo_import(old_id)?;
+            res.reparsed = true;
         }
 
         let c = self.conn();
@@ -75,16 +175,24 @@ impl Db {
         let ts = now();
         tx.execute(
             "INSERT INTO demo_imports (sha256, file_name, map_id, server_name, game_build, team_a, team_b, tournament,
-               match_date, source_url, rounds, throws, imported_at)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
+               match_date, source_url, rounds, throws, imported_at, parser_version)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)",
             params![a.sha256, a.file_name, map_id, a.server_name, a.build_num, a.teams.first(), a.teams.get(1),
-                meta.tournament, meta.match_date, meta.source_url, res.rounds, res.throws, ts],
+                meta.tournament, meta.match_date, meta.source_url, res.rounds, res.throws, ts, PARSER_VERSION],
         )?;
         let demo_id = tx.last_insert_rowid();
         res.demo_import_id = Some(demo_id);
 
-        // Spawns.
+        // Spawns and map outline.
         let spawn_ids = sync_spawns(&tx, &map_id, a, &mut res)?;
+        {
+            let mut st = tx.prepare(
+                "INSERT OR IGNORE INTO map_cells (map_id, cx, cy, zb, z, place) VALUES (?1,?2,?3,?4,?5,?6)",
+            )?;
+            for c in &a.outline {
+                st.execute(params![map_id, c.x, c.y, c.z.div_euclid(96), c.z, c.place])?;
+            }
+        }
         let spawn_number = |idx: Option<usize>| -> Option<(i64, i64)> { idx.and_then(|i| spawn_ids.get(i).copied()) };
 
         // Existing lineups to match against, per (side, grenade).
@@ -171,16 +279,19 @@ impl Db {
                 "INSERT OR IGNORE INTO pro_observations (lineup_id, map_id, grenade, side, player, steam_id, team, opponent,
                    tournament, match_date, round_number, tick, throw_x, throw_y, throw_z, pitch, yaw, land_x, land_y, land_z,
                    demo_file, demo_sha256, source_url, imported_at, demo_import_id, technique, throw_strength, airborne,
-                   crouched, speed, secs_after_freeze, flight_ms, throw_place, land_place, spawn_id, spawn_distance, game_build)
+                   crouched, speed, secs_after_freeze, flight_ms, throw_place, land_place, spawn_id, spawn_distance, game_build,
+                   trajectory, land_elevation)
                  VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26,
-                   ?27,?28,?29,?30,?31,?32,?33,?34,?35,?36,?37)",
+                   ?27,?28,?29,?30,?31,?32,?33,?34,?35,?36,?37,?38,?39)",
                 params![
                     lineup_id, map_id, t.grenade, t.side, t.player, t.steam_id.map(|s| s.to_string()), t.team, t.opponent,
                     meta.tournament, meta.match_date, t.round, t.tick, t.stand[0], t.stand[1], t.stand[2], t.pitch, t.yaw,
                     t.land.map(|l| l[0]), t.land.map(|l| l[1]), t.land.map(|l| l[2]), a.file_name, a.sha256,
                     meta.source_url, ts, demo_id, t.technique, t.throw_strength, t.airborne as i64, t.crouched as i64,
                     t.speed, t.secs_after_freeze_end, t.flight_ms(a.tick_rate), t.throw_place, t.land_place,
-                    spawn.map(|s| s.0), t.spawn_distance, a.build_num
+                    spawn.map(|s| s.0), t.spawn_distance, a.build_num,
+                    (!t.trajectory.is_empty()).then(|| serde_json::to_string(&t.trajectory).unwrap_or_default()),
+                    t.land_elevation
                 ],
             )?;
             res.observations_added += n as i64;
@@ -280,7 +391,8 @@ impl Db {
                    AND NOT EXISTS (SELECT 1 FROM pro_observations WHERE lineup_id=?1)
                    AND NOT EXISTS (SELECT 1 FROM media WHERE lineup_id=?1)
                    AND NOT EXISTS (SELECT 1 FROM personal_notes WHERE lineup_id=?1)
-                   AND NOT EXISTS (SELECT 1 FROM favorites WHERE lineup_id=?1)",
+                   AND NOT EXISTS (SELECT 1 FROM favorites WHERE lineup_id=?1)
+                   AND NOT EXISTS (SELECT 1 FROM attempts WHERE lineup_id=?1)",
                 [l],
             )? as i64;
         }
@@ -325,7 +437,10 @@ fn sync_spawns(tx: &Transaction, map_id: &str, a: &DemoAnalysis, res: &mut DemoI
         };
         let entry = match existing {
             Some(e) => {
-                tx.execute("UPDATE spawns SET demo_sightings = demo_sightings + ?2 WHERE id=?1", params![e.0, s.sightings])?;
+                // A re-read file was counted the first time.
+                if !res.reparsed {
+                    tx.execute("UPDATE spawns SET demo_sightings = demo_sightings + ?2 WHERE id=?1", params![e.0, s.sightings])?;
+                }
                 e
             }
             None => {
@@ -423,19 +538,22 @@ fn create_candidate(
     tx.execute(
         "INSERT INTO lineups (uuid, map_id, side, grenade, title, destination_id, spawn_id, is_instant, throw_technique,
            movement, variant_group, setpos, setang, throw_x, throw_y, throw_z, pitch, yaw, land_x, land_y, land_z,
-           status, origin, created_at, updated_at)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,'observed','pro_demo',?22,?22)",
+           quality_notes, status, origin, created_at, updated_at)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?23,'observed','pro_demo',?22,?22)",
         params![
             uuid::Uuid::new_v4().to_string(), map_id, t.side, t.grenade, title, destination_id, spawn.map(|s| s.0),
             instant as i64, technique, demo::movement_note(t), variant_group, setpos, setang,
             t.stand[0], t.stand[1], t.stand[2], t.pitch, t.yaw,
-            t.land.map(|l| l[0]), t.land.map(|l| l[1]), t.land.map(|l| l[2]), ts
+            t.land.map(|l| l[0]), t.land.map(|l| l[1]), t.land.map(|l| l[2]), ts, demo::quality_note(t)
         ],
     )?;
     let id = tx.last_insert_rowid();
     let mut cats: Vec<&str> = vec![];
     if instant {
         cats.push("instant");
+    }
+    if demo::is_elevated_smoke(t) {
+        cats.push("waterfall");
     }
     match t.grenade.as_str() {
         "molotov" => cats.push("molotov"),
@@ -481,6 +599,8 @@ mod tests {
             detonate_tick: Some(tick + 500),
             throw_place: Some("TSpawn".into()),
             land_place: Some("SnipersNest".into()),
+            land_elevation: Some(0.0),
+            trajectory: vec![],
             spawn_index: spawn,
             spawn_distance: spawn.map(|_| 0.0),
         }
@@ -504,6 +624,7 @@ mod tests {
             ],
             throws,
             warnings: vec![],
+            outline: vec![],
         }
     }
 
@@ -540,6 +661,16 @@ mod tests {
         assert!(again.already_imported);
         let n: i64 = db.conn().query_row("SELECT count(*) FROM pro_observations", [], |r| r.get(0)).unwrap();
         assert_eq!(n, 3);
+
+        // Read by an older parser: importing it again replaces it and keeps the typed-in details.
+        db.conn().execute("UPDATE demo_imports SET parser_version=1", []).unwrap();
+        let re = db.import_demo(&a, &DemoMeta::default()).unwrap();
+        assert!(re.reparsed && !re.already_imported);
+        assert_eq!(re.observations_added, 3);
+        let imports = db.list_demo_imports().unwrap();
+        assert_eq!(imports.len(), 1);
+        assert_eq!(imports[0].tournament.as_deref(), Some("Test Cup"));
+        assert_eq!(db.instant_grid("mirage", "T").unwrap().lineups.len(), 2);
 
         // A second demo with the same lineup matches it and reuses the spawn.
         let b = analysis("bbb", vec![throw("apEX", 17, 400, [1216.5, -16.0, -164.0], -43.8, -166.4, Some(0))]);
@@ -623,7 +754,12 @@ mod tests {
         let l = db.list_lineups(&LineupFilter::default()).unwrap();
         assert_eq!(l.len(), 1);
         assert_eq!(l[0].pro_observation_count, 2);
-        assert_eq!(db.list_observations(Some("mirage"), true).unwrap().len(), 1);
+        let left = db.list_observations(Some("mirage"), true).unwrap();
+        assert_eq!(left.len(), 1);
+        // Any single throw can be turned into a lineup by hand.
+        let id = db.promote_observation(left[0].id.unwrap()).unwrap();
+        assert_eq!(db.get_summary(id).unwrap().pro_observation_count, 1);
+        assert!(db.list_observations(Some("mirage"), true).unwrap().is_empty());
     }
 
     #[test]

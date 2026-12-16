@@ -208,6 +208,10 @@ pub struct ProObservation {
     pub spawn_distance: Option<f64>,
     #[serde(default)]
     pub game_build: Option<i64>,
+    #[serde(default)]
+    pub trajectory: Option<Vec<[i32; 3]>>,
+    #[serde(default)]
+    pub land_elevation: Option<f64>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -439,6 +443,8 @@ pub struct DemoImportResult {
     pub demo_import_id: Option<i64>,
     /// The same file (by SHA-256) was imported before; nothing changed.
     pub already_imported: bool,
+    /// Imported before by an older parser version and read again now.
+    pub reparsed: bool,
     pub teams: Vec<String>,
     pub rounds: i64,
     pub throws: i64,

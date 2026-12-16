@@ -244,3 +244,13 @@ table.t tr:hover td { background: rgba(255, 255, 255, 0.015); }
 .recreate ol li { margin-bottom: 8px; }
 .recreate ol li .cmd { margin-top: 6px; }
 .detail > .grid { grid-template-columns: minmax(0, 1fr); }
+
+/* Lineup page: where to stand */
+.where { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.where-tech { margin-top: 14px; font-size: 18px; font-weight: 700; color: var(--accent-2); }
+.minimap svg { width: 100%; aspect-ratio: 1; display: block; border-radius: var(--radius-sm); border: 1px solid var(--line); }
+.minimap-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--text-2); }
+.minimap-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.minimap-legend .btn { margin-left: auto; }
+@media (max-width: 1100px) { .where { grid-template-columns: minmax(0, 1fr); } }
+.where .cmd code { white-space: normal; overflow-wrap: anywhere; }
