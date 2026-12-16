@@ -21,6 +21,7 @@ impl Db {
             let (observed, recreated, verified, needs_revalidation, outdated) =
                 (st("observed")?, st("recreated")?, st("verified")?, st("needs_revalidation")?, st("outdated")?);
             let pro_observations = count("SELECT count(*) FROM pro_observations WHERE map_id=?1")?;
+            let demos_parsed = count("SELECT count(*) FROM demo_imports WHERE map_id=?1")?;
             let with_screenshots = count(
                 "SELECT count(*) FROM lineups l WHERE l.map_id=?1 AND EXISTS (SELECT 1 FROM media x WHERE x.lineup_id=l.id AND x.kind='aim')",
             )?;
@@ -79,6 +80,7 @@ impl Db {
                 needs_revalidation,
                 outdated,
                 pro_observations,
+                demos_parsed,
                 with_screenshots,
                 spawns_without_verified_instant,
                 destinations,
@@ -93,13 +95,13 @@ impl Db {
         s.push_str("# SmokeLab CS2 - database coverage report\n\n");
         s.push_str(&format!("Generated: {}\n\n", super::now()));
         s.push_str("Counts come straight from the local database. Nothing is estimated.\n\n");
-        s.push_str("| Map | Pool | T spawns | CT spawns | Lineups | Verified | Recreated | Observed (pro demo) | Needs revalidation | Pro throws parsed | With aim screenshot |\n");
-        s.push_str("|---|---|---|---|---|---|---|---|---|---|---|\n");
+        s.push_str("| Map | Pool | T spawns | CT spawns | Lineups | Verified | Recreated | Observed (pro demo) | Needs revalidation | Pro demos parsed | Pro throws parsed | With aim screenshot |\n");
+        s.push_str("|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         for m in &cov {
             s.push_str(&format!(
-                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
                 m.name, m.pool_status, m.t_spawns, m.ct_spawns, m.lineups_total, m.verified, m.recreated,
-                m.observed, m.needs_revalidation, m.pro_observations, m.with_screenshots
+                m.observed, m.needs_revalidation, m.demos_parsed, m.pro_observations, m.with_screenshots
             ));
         }
         for m in &cov {

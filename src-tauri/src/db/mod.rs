@@ -3,6 +3,7 @@
 
 pub mod catalog;
 pub mod coverage;
+pub mod demos;
 pub mod learning;
 pub mod lineups;
 pub mod packs;
@@ -16,6 +17,7 @@ use std::sync::{Mutex, MutexGuard};
 const MIGRATIONS: &[(&str, &str)] = &[
     ("001_init", include_str!("../../migrations/001_init.sql")),
     ("002_seed_maps", include_str!("../../migrations/002_seed_maps.sql")),
+    ("003_demo_imports", include_str!("../../migrations/003_demo_imports.sql")),
 ];
 
 pub struct Db {

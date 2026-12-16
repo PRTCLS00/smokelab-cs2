@@ -1,0 +1,41 @@
+name: Real demo check
+
+# Parses a real pro CS2 demo end to end (B8 vs Vitality on Mirage, HLTV match
+# 2394170, published as a public test file by the awpy project) on Windows,
+# and uploads the parse report and the resulting lineup pack.
+# Manual (the demo is ~350 MB) and weekly, to catch CS2 updates that break parsing.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+
+jobs:
+  parse:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Download demo
+        shell: bash
+        run: |
+          curl -sfL -o mirage.dem https://github.com/pnxenopoulos/awpy-fixtures/releases/download/hltv-de_mirage-2394170/hltv-de_mirage-2394170.dem
+          echo "321cfe8bd30501f9040a9ae0cfaca900b6db1cc6cc6ab026f56b86a5b3e20ddc  mirage.dem" | sha256sum -c -
+      - name: Real demo test
+        working-directory: src-tauri
+        shell: bash
+        env:
+          SMOKELAB_TEST_DEMO: ${{ github.workspace }}/mirage.dem
+        run: cargo test --locked --test real_demo -- --nocapture
+      - name: Parse report and pack
+        working-directory: src-tauri
+        shell: bash
+        run: cargo run --release --locked --example parse_demo -- --url https://www.hltv.org/matches/2394170 --report ../demo-report.md --pack ../demo-pack ../mirage.dem
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mirage-demo-parse
+          path: |
+            demo-report.md
+            demo-pack/

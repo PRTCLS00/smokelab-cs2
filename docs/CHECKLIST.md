@@ -28,10 +28,20 @@ Legend: [x] done · [~] partial · [ ] not started
 - [x] Tests: 30 Rust, 4 frontend; Windows compile check; GitHub Actions for Windows installers
 
 ## Phase 2: pro demo parser (Mirage first)
-- [ ] Offline `.dem` parser for grenade throws (recorded demos only)
-- [ ] Import HLTV demos the user downloaded; record player/team/tournament/date/round/tick
-- [ ] Cluster throws into candidate lineups; generate setpos/setang; spawn positions from round starts
-- [ ] Usage frequency and "most recent use" from observations; 90-day window filter
+- [x] Offline `.dem` parser for grenade throws (recorded demos only), using awpy (MIT, pure Rust)
+- [x] Import demos the user downloaded: file picker, folder import, drag and drop, progress, per-file results,
+      duplicate detection by SHA-256
+- [x] Record player, Steam ID, team and opponent (from the demo), round, tick, throw spot, aim, movement, throw
+      strength, landing point, flight time, area names; tournament/date/source URL entered by the user (editable)
+- [x] Spawn positions from every round start; instant spawn throws linked to their spawn in the grid
+- [x] Group throws into candidate lineups; setpos/setang; moving throws wait for a second sighting
+- [x] Throws matching existing (even verified) lineups add pro usage instead of duplicates
+- [x] Usage frequency and "most recent use" from observations; "pros used it in the last 90 days" filter
+- [x] "Recreate it from the pro demo" steps with practice config, give command and setpos/setang
+- [x] Remove a demo (keeps anything you touched); coverage report counts parsed demos
+- [x] Command-line parser (`examples/parse_demo.rs`) with Markdown report and pack export
+- [x] Tested on a real pro demo (B8 vs Vitality, Mirage); weekly "Real demo check" workflow on Windows
+- [ ] Automatic demo downloads: not built on purpose (HLTV has bot protection and no download API)
 
 ## Phase 3: capture, verify, editor
 - [ ] Guided capture/verify flow (standing, aim, landing, coverage)

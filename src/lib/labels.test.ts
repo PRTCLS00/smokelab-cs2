@@ -32,3 +32,15 @@ describe("difficultyLabel", () => {
     expect(difficultyLabel(5)).toBe("Very hard");
   });
 });
+
+import { prettyPlace } from "./labels";
+describe("prettyPlace", () => {
+  it("spaces out Valve place names like the Rust side", () => {
+    expect(prettyPlace("TopofMid")).toBe("Top of Mid");
+    expect(prettyPlace("CTSpawn")).toBe("CT Spawn");
+    expect(prettyPlace("TRamp")).toBe("T Ramp");
+    expect(prettyPlace("BombsiteA")).toBe("Bombsite A");
+    expect(prettyPlace("SnipersNest")).toBe("Snipers Nest");
+    expect(prettyPlace(null)).toBe("");
+  });
+});

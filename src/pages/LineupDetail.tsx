@@ -3,24 +3,12 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { LineupGrid } from "../components/LineupCard";
 import { Magnified, parseCrop } from "../components/Magnifier";
-import { ConfirmButton, ErrorLine, PageHead, SideBadge, StatusBadge, Toast, useAsync } from "../components/ui";
+import { ConfirmButton, CopyCmd as Copy, ErrorLine, PageHead, SideBadge, StatusBadge, Toast, useAsync } from "../components/ui";
 import { api, mediaSrc } from "../lib/api";
-import { CATEGORIES, GRENADES, LEVELS, MEDIA_KINDS, STATUS_INFO, TECHNIQUES, difficultyLabel, label, proUsage } from "../lib/labels";
+import { CATEGORIES, GIVE_GRENADE, GRENADES, LEVELS, MEDIA_KINDS, PRACTICE_CFG, STATUS_INFO, TECHNIQUES, difficultyLabel, label, prettyPlace, proUsage } from "../lib/labels";
 import type { LearningMode, Media, Status } from "../lib/types";
 
 const SLOTS = ["standing", "aim", "aim_zoom", "landing", "coverage_t", "coverage_ct"];
-
-function Copy({ text }: { text: string }) {
-  const [ok, setOk] = useState(false);
-  return (
-    <div className="cmd">
-      <code>{text}</code>
-      <button className="btn small" onClick={() => navigator.clipboard.writeText(text).then(() => { setOk(true); setTimeout(() => setOk(false), 1200); })}>
-        {ok ? "Copied" : "Copy"}
-      </button>
-    </div>
-  );
-}
 
 export default function LineupDetail() {
   const id = Number(useParams().id);
@@ -125,11 +113,24 @@ export default function LineupDetail() {
               <dt>Difficulty</dt><dd>{difficultyLabel(s.difficulty)}</dd>
               {s.spawnNumber && (<><dt>Spawn</dt><dd>{s.side} spawn {s.spawnNumber}{d.spawn?.label ? ` (${d.spawn.label})` : ""}</dd></>)}
             </dl>
-            {(d.setpos || d.setang) && (
+            {(d.setpos || d.setang) && s.status !== "observed" && (
               <div style={{ marginTop: 14 }}>
                 <h3>Practice server position</h3>
                 <p className="faint" style={{ marginTop: 0 }}>Paste into the console on a private server with <code>sv_cheats 1</code>.</p>
                 <Copy text={[d.setpos, d.setang].filter(Boolean).join(";")} />
+              </div>
+            )}
+            {(d.setpos || d.setang) && s.status === "observed" && (
+              <div className="recreate" style={{ marginTop: 14 }}>
+                <h3>Recreate it from the pro demo</h3>
+                <p className="faint" style={{ marginTop: 0 }}>Position and aim come straight from the demo. Small differences are normal, so check where it lands before you trust it.</p>
+                <ol>
+                  <li>Start a private match on {s.mapId} (Play → Practice → Competitive map, or <code>map de_{s.mapId}</code>), open the console and paste:<Copy text={PRACTICE_CFG} /></li>
+                  <li>Get the grenade:<Copy text={GIVE_GRENADE[s.grenade] ?? "give weapon_smokegrenade"} /></li>
+                  <li>Teleport to the pro's spot and aim:<Copy text={[d.setpos, d.setang].filter(Boolean).join(";")} /></li>
+                  <li>Throw it: <b>{label(TECHNIQUES, s.throwTechnique) || "technique not clear from the demo, try left click first"}</b>. {s.movement}</li>
+                  <li>If it lands right, take your screenshots (standing spot, aim, landing) and add them below, then press <b>I verified it in-game</b>. If it doesn't, set the status to Outdated or fix the angles in the editor.</li>
+                </ol>
               </div>
             )}
           </div>
@@ -143,10 +144,15 @@ export default function LineupDetail() {
             <p className="muted" style={{ marginTop: -4 }}>{proUsage(s.proObservationCount, s.lastProObservation)}. Only throws found in parsed demos are listed.</p>
             {d.observations.length > 0 && (
               <table className="t">
-                <thead><tr><th>Player</th><th>Team</th><th>Tournament</th><th>Date</th><th className="num">Round</th><th>Source</th></tr></thead>
+                <thead><tr><th>Player</th><th>Team</th><th>vs</th><th>Tournament</th><th>Date</th><th className="num">Round</th><th>How (from demo)</th><th className="num">Flight</th><th>Source</th></tr></thead>
                 <tbody>
                   {d.observations.map((o, i) => (
-                    <tr key={o.id ?? i}><td>{o.player}</td><td>{o.team ?? "—"}</td><td>{o.tournament ?? "—"}</td><td>{o.matchDate ?? "—"}</td><td className="num">{o.roundNumber ?? "—"}</td>
+                    <tr key={o.id ?? i}><td>{o.player}</td><td>{o.team ?? "—"}</td><td>{o.opponent ?? "—"}</td><td>{o.tournament ?? "—"}</td><td>{o.matchDate ?? "—"}</td><td className="num">{o.roundNumber ?? "—"}</td>
+                      <td title={o.throwPlace ? `From ${prettyPlace(o.throwPlace)} to ${prettyPlace(o.landPlace) || "?"}` : undefined}>
+                        {label(TECHNIQUES, o.technique) || "—"}
+                        {o.secsAfterFreeze != null && o.secsAfterFreeze < 20 ? <span className="faint"> · {o.secsAfterFreeze.toFixed(1)} s into the round</span> : null}
+                      </td>
+                      <td className="num">{o.flightMs != null ? `${(o.flightMs / 1000).toFixed(1)} s` : "—"}</td>
                       <td>{o.sourceUrl ? <a href={o.sourceUrl} target="_blank" rel="noreferrer" style={{ color: "var(--accent-2)" }}>link</a> : o.demoFile ?? "—"}</td></tr>
                   ))}
                 </tbody>

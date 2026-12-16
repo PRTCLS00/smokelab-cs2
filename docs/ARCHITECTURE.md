@@ -8,6 +8,7 @@ React + TypeScript UI (src/)  ──invoke──▶  Rust commands (src-tauri/sr
         └──────────────────────────────────────── ├─ gsi_server.rs  127.0.0.1 HTTP listener (tiny_http)
                                                   ├─ hotkeys.rs global shortcuts
                                                   ├─ window.rs  show without focus (SW_SHOWNOACTIVATE)
+                                                  ├─ demo/      offline .dem parser (awpy) + lineup rules
                                                   ├─ cs2.rs     find CS2 cfg folder, write GSI cfg
                                                   └─ srs.rs     spaced repetition
 ```
@@ -26,7 +27,9 @@ React + TypeScript UI (src/)  ──invoke──▶  Rust commands (src-tauri/sr
   aim reference, attribution and licence.
 - `sources`: where a lineup came from.
 - `pro_observations`: one row per grenade found in a parsed pro demo (player, team, tournament, date, round,
-  tick, positions, demo hash, source URL). Pro usage counts are computed from these rows, never typed in.
+  tick, positions, demo hash, source URL, technique, throw strength, flight time, area names, spawn). Pro usage
+  counts are computed from these rows, never typed in.
+- `demo_imports`: one row per parsed demo file (SHA-256, teams, build, and the tournament/date/URL you entered).
 - `progress`, `attempts`, `favorites`, `personal_notes`: learning state.
 - `settings`, `map_preferences` (remembered destination per map), `update_history`.
 
@@ -42,6 +45,6 @@ if SmokeLab showed itself; touching a hotkey hands control back to you. The play
 
 1. Shell, database, GSI, hotkeys, grid, lineup pages, training basics, pack import/export, coverage (this release).
 2. Offline demo parser (Mirage first): downloaded HLTV demos → `pro_observations` → candidate lineups with
-   setpos/setang.
+   setpos/setang (done, see DEMO_PARSING.md).
 3. Capture/verify workflow, crop and annotate tools, custom spawn diagrams, richer editor.
 4. Online database feed, radar with trajectories (from the user's CS2 overview files), signed installer, polish.

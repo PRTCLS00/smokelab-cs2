@@ -7,6 +7,7 @@
 mod commands;
 pub mod cs2;
 pub mod db;
+pub mod demo;
 pub mod error;
 pub mod gsi;
 mod gsi_server;
@@ -82,6 +83,11 @@ pub fn run() {
             commands::set_media_crop,
             commands::instant_grid,
             commands::list_observations,
+            commands::import_demos,
+            commands::find_demo_files,
+            commands::list_demo_imports,
+            commands::set_demo_meta,
+            commands::delete_demo_import,
             commands::record_attempt,
             commands::set_level,
             commands::training_overview,

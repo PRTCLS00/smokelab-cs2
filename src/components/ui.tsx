@@ -127,3 +127,16 @@ export function ConfirmButton({ children, onConfirm, className = "btn danger gho
     </button>
   );
 }
+
+/** A console command with a copy button. */
+export function CopyCmd({ text }: { text: string }) {
+  const [ok, setOk] = useState(false);
+  return (
+    <div className="cmd">
+      <code>{text}</code>
+      <button className="btn small" onClick={() => navigator.clipboard.writeText(text).then(() => { setOk(true); setTimeout(() => setOk(false), 1200); })}>
+        {ok ? "Copied" : "Copy"}
+      </button>
+    </div>
+  );
+}
