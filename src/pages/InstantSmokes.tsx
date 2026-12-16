@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { Lightbox } from "../components/Lightbox";
 import { Empty, ErrorLine, SideToggle, SpawnDiagram, StatusBadge, useAsync } from "../components/ui";
 import { api, inDesktop, mediaSrc } from "../lib/api";
-import { TECHNIQUES, difficultyLabel, groupBySpawn, label, proUsage } from "../lib/labels";
+import { GRENADES, TECHNIQUES, difficultyLabel, groupBySpawn, label, proUsage } from "../lib/labels";
 import { tileStyle } from "../lib/mapStyle";
 import type { LineupSummary, Side } from "../lib/types";
 
@@ -115,7 +115,7 @@ export default function InstantSmokes() {
                   <div className="aim">{l.aimImage ? <img src={mediaSrc(l.aimImage)} alt="" /> : "No aiming screenshot yet"}</div>
                   <div className="info">
                     <div className="row" style={{ justifyContent: "space-between" }}>
-                      <span className="dest">{l.destinationName ?? l.title}</span>
+                      <span className="dest">{l.grenade !== "smoke" && <span style={{ color: "var(--text-2)" }}>{label(GRENADES, l.grenade)} · </span>}{l.destinationName ?? l.title}</span>
                       <StatusBadge status={l.status} />
                     </div>
                     <span className="tech">{label(TECHNIQUES, l.throwTechnique) || "Technique not set"}</span>

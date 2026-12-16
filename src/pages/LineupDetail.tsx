@@ -98,6 +98,19 @@ export default function LineupDetail() {
 
       <div className="detail">
         <div className="grid" style={{ gap: 18 }}>
+          {(d.setpos || d.setang) && s.status === "observed" && (
+            <div className="panel recreate">
+              <h2>Recreate it from the pro demo</h2>
+              <p className="faint" style={{ marginTop: 0 }}>Position and aim come straight from the demo. Small differences are normal, so check where it lands before you trust it.</p>
+              <ol>
+                <li>Start a private match on this map (Play → Practice, or <code>map de_{s.mapId}</code> in the console), then paste:<Copy text={PRACTICE_CFG} /></li>
+                <li>Get the grenade:<Copy text={GIVE_GRENADE[s.grenade] ?? "give weapon_smokegrenade"} /></li>
+                <li>Teleport to the pro's spot and aim:<Copy text={[d.setpos, d.setang].filter(Boolean).join(";")} /></li>
+                <li>Throw it: <b>{label(TECHNIQUES, s.throwTechnique) || "technique not clear from the demo, try left click first"}</b>. {s.movement}</li>
+                <li>If it lands right, take your screenshots (standing spot, aim, landing) and add them below, then press <b>I verified it in-game</b>. If it doesn't, set the status to Outdated or fix the angles in the editor.</li>
+              </ol>
+            </div>
+          )}
           <div className="media-grid">{SLOTS.map(slot)}</div>
           <div className="panel">
             <h2>Video demonstration</h2>
@@ -118,19 +131,6 @@ export default function LineupDetail() {
                 <h3>Practice server position</h3>
                 <p className="faint" style={{ marginTop: 0 }}>Paste into the console on a private server with <code>sv_cheats 1</code>.</p>
                 <Copy text={[d.setpos, d.setang].filter(Boolean).join(";")} />
-              </div>
-            )}
-            {(d.setpos || d.setang) && s.status === "observed" && (
-              <div className="recreate" style={{ marginTop: 14 }}>
-                <h3>Recreate it from the pro demo</h3>
-                <p className="faint" style={{ marginTop: 0 }}>Position and aim come straight from the demo. Small differences are normal, so check where it lands before you trust it.</p>
-                <ol>
-                  <li>Start a private match on {s.mapId} (Play → Practice → Competitive map, or <code>map de_{s.mapId}</code>), open the console and paste:<Copy text={PRACTICE_CFG} /></li>
-                  <li>Get the grenade:<Copy text={GIVE_GRENADE[s.grenade] ?? "give weapon_smokegrenade"} /></li>
-                  <li>Teleport to the pro's spot and aim:<Copy text={[d.setpos, d.setang].filter(Boolean).join(";")} /></li>
-                  <li>Throw it: <b>{label(TECHNIQUES, s.throwTechnique) || "technique not clear from the demo, try left click first"}</b>. {s.movement}</li>
-                  <li>If it lands right, take your screenshots (standing spot, aim, landing) and add them below, then press <b>I verified it in-game</b>. If it doesn't, set the status to Outdated or fix the angles in the editor.</li>
-                </ol>
               </div>
             )}
           </div>
