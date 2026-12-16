@@ -164,14 +164,15 @@ impl Db {
                 "INSERT OR IGNORE INTO pro_observations (lineup_id, map_id, grenade, side, player, steam_id, team, opponent,
                    tournament, match_date, round_number, tick, throw_x, throw_y, throw_z, pitch, yaw, land_x, land_y, land_z,
                    demo_file, demo_sha256, source_url, imported_at, technique, throw_strength, airborne, crouched, speed,
-                   secs_after_freeze, flight_ms, throw_place, land_place, spawn_distance, game_build)
+                   secs_after_freeze, flight_ms, throw_place, land_place, spawn_distance, game_build, trajectory, land_elevation)
                  VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,
-                   ?25,?26,?27,?28,?29,?30,?31,?32,?33,?34,?35)",
+                   ?25,?26,?27,?28,?29,?30,?31,?32,?33,?34,?35,?36,?37)",
                 params![lineup_id, o.map_id, o.grenade, o.side, o.player, o.steam_id, o.team, o.opponent, o.tournament,
                     o.match_date, o.round_number, o.tick, o.throw_x, o.throw_y, o.throw_z, o.pitch, o.yaw, o.land_x,
                     o.land_y, o.land_z, o.demo_file, o.demo_sha256, o.source_url, now(), o.technique, o.throw_strength,
                     o.airborne.map(|b| b as i64), o.crouched.map(|b| b as i64), o.speed, o.secs_after_freeze,
-                    o.flight_ms, o.throw_place, o.land_place, o.spawn_distance, o.game_build],
+                    o.flight_ms, o.throw_place, o.land_place, o.spawn_distance, o.game_build,
+                    o.trajectory.as_ref().map(|t| serde_json::to_string(t).unwrap_or_default()), o.land_elevation],
             )?;
             res.observations_added += n as i64;
         }

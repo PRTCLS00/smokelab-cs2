@@ -123,6 +123,7 @@ export function DemoImportPanel({ onImported }: { onImported: () => void }) {
                 "already imported, nothing changed"
               ) : (
                 <>
+                  {r.reparsed && <>re-read with the newer parser · </>}
                   {r.teams.join(" vs ")} · {r.rounds} rounds · {r.observationsAdded} pro throws · {r.lineupsCreated} new candidate lineups ·{" "}
                   {r.lineupsMatched} matched lineups you already had · {r.instantCandidates} instant spawn throws · {r.spawnsAdded} new spawns
                   {r.unlinked > 0 && <> · {r.unlinked} moving throws kept as observations until seen again</>}

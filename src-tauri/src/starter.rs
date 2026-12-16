@@ -4,7 +4,7 @@
 //! (github.com/pnxenopoulos/awpy-fixtures). Everything they produce has status
 //! "Seen in pro demo". Event, date and URL were checked against public match
 //! pages on 2026-12-16 (dates in UTC).
-use crate::db::Db;
+use crate::db::{demos::PARSER_VERSION, Db};
 use crate::demo::DemoAnalysis;
 use crate::error::{AppError, AppResult};
 use crate::models::{DemoImportResult, DemoMeta};
@@ -62,9 +62,18 @@ impl Db {
 
     /// On first launch only. If the person later removes the starter demos,
     /// they don't come back by themselves.
+    /// Starter demos that are still there but were read by an older parser
+    /// are replaced with the current data.
     pub fn import_starter_once(&self) -> AppResult<()> {
         if self.get_setting_raw(DONE_KEY)?.is_none() {
             self.import_starter()?;
+            return Ok(());
+        }
+        for d in DEMOS {
+            let a: DemoAnalysis = serde_json::from_str(d.json).map_err(|e| AppError::invalid(format!("starter data: {e}")))?;
+            if matches!(self.stored_import(&a.sha256)?, Some((_, v, _)) if v < PARSER_VERSION) {
+                self.import_demo(&a, &DemoMeta::default())?;
+            }
         }
         Ok(())
     }

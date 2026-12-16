@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { LineupGrid } from "../components/LineupCard";
 import { Magnified, parseCrop } from "../components/Magnifier";
+import { MiniMap, parseSetpos } from "../components/MiniMap";
 import { ConfirmButton, CopyCmd as Copy, ErrorLine, PageHead, SideBadge, StatusBadge, Toast, useAsync } from "../components/ui";
 import { api, mediaSrc } from "../lib/api";
 import { CATEGORIES, GIVE_GRENADE, GRENADES, LEVELS, MEDIA_KINDS, PRACTICE_CFG, STATUS_INFO, TECHNIQUES, difficultyLabel, label, prettyPlace, proUsage } from "../lib/labels";
@@ -15,6 +16,8 @@ export default function LineupDetail() {
   const nav = useNavigate();
   const { data: d, error, reload } = useAsync(() => api.getLineup(id), [id]);
   const settings = useAsync(() => api.getSettings(), []);
+  const mapId = d?.summary.mapId;
+  const outline = useAsync(() => (mapId ? api.mapOutline(mapId) : Promise.resolve([])), [mapId]);
   const [mode, setMode] = useState<LearningMode>("reference");
   const [revealed, setRevealed] = useState(false);
   const [note, setNote] = useState("");
@@ -78,6 +81,16 @@ export default function LineupDetail() {
   };
   const video = byKind("video")[0];
 
+  // Where to stand, where it lands and the recorded path.
+  const obsPath = d.observations.find((o) => (o.trajectory?.length ?? 0) > 1);
+  const firstObs = obsPath ?? d.observations[0];
+  const stand = parseSetpos(d.setpos) ?? (firstObs?.throwX != null ? [firstObs.throwX, firstObs.throwY!, firstObs.throwZ!] as [number, number, number] : null);
+  const landObs = d.observations.find((o) => o.landX != null);
+  const land = landObs ? [landObs.landX!, landObs.landY!, landObs.landZ!] as [number, number, number] : null;
+  const elevation = d.observations.find((o) => o.landElevation != null)?.landElevation;
+  const flight = d.observations.find((o) => o.flightMs != null)?.flightMs;
+  const cmd = [d.setpos, d.setang].filter(Boolean).join(";");
+
   return (
     <div className="page">
       <PageHead title={s.title} sub={<span className="row" style={{ gap: 6 }}>
@@ -98,6 +111,30 @@ export default function LineupDetail() {
 
       <div className="detail">
         <div className="grid" style={{ gap: 18 }}>
+          {(stand || land) && (
+            <div className="panel where">
+              <MiniMap cells={outline.data ?? []} stand={stand} land={land} path={obsPath?.trajectory}
+                others={d.observations.filter((o) => o !== obsPath && (o.trajectory?.length ?? 0) > 1).slice(0, 8).map((o) => o.trajectory!)} />
+              <div className="where-info">
+                <h2 style={{ marginTop: 0 }}>Where to stand and how to throw</h2>
+                {cmd ? (
+                  <>
+                    <div className="faint">Position and aim (console, <code>sv_cheats 1</code>):</div>
+                    <Copy text={cmd} />
+                  </>
+                ) : <p className="faint">No position recorded yet.</p>}
+                <div className="where-tech">{label(TECHNIQUES, s.throwTechnique) || "Technique not clear from the demo, try left click first"}</div>
+                {s.movement && <p className="muted" style={{ margin: "4px 0 0" }}>{s.movement}</p>}
+                <dl className="kv" style={{ marginTop: 12 }}>
+                  {s.spawnNumber && (<><dt>Spawn</dt><dd>{s.side} spawn {s.spawnNumber}</dd></>)}
+                  {firstObs?.throwPlace && (<><dt>From</dt><dd>{prettyPlace(firstObs.throwPlace)}</dd></>)}
+                  {s.destinationName && (<><dt>Lands</dt><dd>{s.destinationName}</dd></>)}
+                  {elevation != null && (<><dt>Landing height</dt><dd>{elevation >= 48 ? <b style={{ color: "var(--warn)" }}>{Math.round(elevation)} u above the floor (sits on a ledge or door frame)</b> : "On the ground"}</dd></>)}
+                  {flight != null && (<><dt>Flight</dt><dd>{(flight / 1000).toFixed(1)} s</dd></>)}
+                </dl>
+              </div>
+            </div>
+          )}
           {(d.setpos || d.setang) && s.status === "observed" && (
             <div className="panel recreate">
               <h2>Recreate it from the pro demo</h2>

@@ -143,7 +143,7 @@ pub async fn import_demos(app: AppHandle, paths: Vec<String>, meta: DemoMeta) ->
                     return Err(AppError::invalid("not a .dem file (extract .rar/.zip/.gz archives first)"));
                 }
                 let sha = crate::demo::extract::sha256_file(&path).map_err(|e| AppError::invalid(e.to_string()))?;
-                if database.demo_imported(&sha)? {
+                if matches!(database.stored_import(&sha)?, Some((_, v, _)) if v >= crate::db::demos::PARSER_VERSION) {
                     return Ok(DemoImportResult { file_name: file_name.clone(), already_imported: true, ..Default::default() });
                 }
                 emit("parsing");
@@ -187,6 +187,14 @@ pub fn list_demo_imports(s: S) -> AppResult<Vec<DemoImport>> {
 #[tauri::command]
 pub fn set_demo_meta(s: S, id: i64, meta: DemoMeta) -> AppResult<()> {
     db(&s).set_demo_meta(id, &meta)
+}
+#[tauri::command]
+pub fn map_outline(s: S, map_id: String) -> AppResult<Vec<crate::demo::extract::MapCell>> {
+    db(&s).map_outline(&map_id)
+}
+#[tauri::command]
+pub fn promote_observation(s: S, id: i64) -> AppResult<i64> {
+    db(&s).promote_observation(id)
 }
 #[tauri::command]
 pub fn import_starter_pack(s: S) -> AppResult<Vec<DemoImportResult>> {

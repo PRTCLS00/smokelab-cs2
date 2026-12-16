@@ -60,6 +60,11 @@ pub fn same_lineup(a: &Geometry, b: &Geometry) -> bool {
         && land_ok
 }
 
+/// A smoke that settles on top of a door frame or ledge and spills down.
+pub fn is_elevated_smoke(t: &Throw) -> bool {
+    t.grenade == "smoke" && t.land_elevation.is_some_and(|e| e >= extract::ELEVATED_MIN)
+}
+
 pub fn is_instant(t: &Throw) -> bool {
     t.spawn_distance.is_some_and(|d| d <= INSTANT_MAX_SPAWN_DISTANCE)
         && t.secs_after_freeze_end.is_some_and(|s| (0.0..=INSTANT_MAX_SECS).contains(&s))
@@ -120,7 +125,10 @@ pub fn grenade_label(g: &str) -> &'static str {
 
 /// Title for a lineup created from a demo throw. Only uses facts from the demo.
 pub fn candidate_title(t: &Throw, spawn_number: Option<i64>) -> String {
-    let to = t.land_place.as_deref().map(pretty_place).unwrap_or_else(|| "unknown area".into());
+    let mut to = t.land_place.as_deref().map(pretty_place).unwrap_or_else(|| "unknown area".into());
+    if is_elevated_smoke(t) {
+        to.push_str(" (elevated)");
+    }
     let from = match (spawn_number, is_instant(t)) {
         (Some(n), true) => format!("{} spawn {n}", t.side),
         _ => t.throw_place.as_deref().map(pretty_place).unwrap_or_else(|| "unknown spot".into()),
@@ -144,6 +152,20 @@ pub fn movement_note(t: &Throw) -> String {
         parts.push("crouched".to_string());
     }
     format!("{} (from the pro demo).", parts.join(", "))
+}
+
+/// Measured landing facts worth knowing about the smoke.
+pub fn quality_note(t: &Throw) -> Option<String> {
+    let e = t.land_elevation?;
+    if is_elevated_smoke(t) {
+        Some(format!(
+            "Settles {e:.0} units above the floor below it (on top of a ledge or door frame), so the smoke spills down over the opening: a waterfall-style smoke. Measured from the pro demo."
+        ))
+    } else if t.grenade == "smoke" && e < 16.0 {
+        Some("Lands on the ground (measured from the pro demo).".into())
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]
@@ -176,6 +198,8 @@ mod tests {
             detonate_tick: None,
             throw_place: Some("TSpawn".into()),
             land_place: Some("SnipersNest".into()),
+            land_elevation: Some(0.0),
+            trajectory: vec![],
             spawn_index: Some(0),
             spawn_distance: Some(0.0),
         }
@@ -218,6 +242,20 @@ mod tests {
         assert_eq!(pretty_place("BombsiteA"), "Bombsite A");
         assert_eq!(pretty_place("SnipersNest"), "Snipers Nest");
         assert_eq!(pretty_place("Apartments"), "Apartments");
+    }
+
+    #[test]
+    fn elevated_smokes_are_named_and_noted() {
+        // Real Dust II numbers: door-frame smoke at z 50, floor at z -70.
+        let mut t = throw([0.0; 3], 0.0, 0.0, None);
+        t.land_place = Some("MidDoors".into());
+        t.spawn_distance = Some(500.0);
+        t.throw_place = Some("OutsideLong".into());
+        t.land_elevation = Some(120.0);
+        assert_eq!(candidate_title(&t, None), "Smoke to Mid Doors (elevated) from Outside Long");
+        assert!(quality_note(&t).unwrap().contains("waterfall"));
+        t.land_elevation = Some(1.0);
+        assert_eq!(candidate_title(&t, None), "Smoke to Mid Doors from Outside Long");
     }
 
     #[test]

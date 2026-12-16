@@ -34,6 +34,19 @@ pub struct DemoAnalysis {
     pub spawns: Vec<SpawnPoint>,
     pub throws: Vec<Throw>,
     pub warnings: Vec<String>,
+    /// Map outline from player positions (see `MapCell`).
+    #[serde(default)]
+    pub outline: Vec<MapCell>,
+}
+
+/// One 32x32 unit square of floor players walked on (cell coordinates:
+/// world x / 32, world y / 32), with average height and nav place name.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MapCell {
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub place: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -101,6 +114,14 @@ pub struct Throw {
     /// positions recorded in the same demo.
     pub throw_place: Option<String>,
     pub land_place: Option<String>,
+    /// Height of the landing point above the walkable floor directly below it.
+    /// A smoke that settles on top of a door frame or ledge (waterfall smoke)
+    /// has a large value; one on the ground is near 0.
+    #[serde(default)]
+    pub land_elevation: Option<f32>,
+    /// Recorded grenade path, about every 8 ticks, rounded to whole units.
+    #[serde(default)]
+    pub trajectory: Vec<[i32; 3]>,
     /// Index into `DemoAnalysis::spawns` of the thrower's spawn this round.
     pub spawn_index: Option<usize>,
     /// Distance from that spawn to `stand`.
@@ -132,6 +153,8 @@ const ORIGIN: &str = "CBodyComponent.m_skeletonInstance.m_vecOrigin";
 const PAWN: &str = "CCSPlayerPawn";
 /// Ticks before each release that are sampled to find the jump start.
 const PRE_WINDOW: i32 = 64;
+/// A landing this many units above the floor below counts as elevated.
+pub const ELEVATED_MIN: f32 = 48.0;
 
 /// CS2 keeps CS:GO's grenade launch model: base speed 750 * 0.9 = 675 u/s,
 /// scaled by (strength * 0.7 + 0.3) for strength 1 / 0.5 / 0 (left / both /
@@ -191,6 +214,8 @@ struct Trajectory {
     first: (i32, [f32; 3]),
     second: Option<(i32, [f32; 3])>,
     last: (i32, [f32; 3]),
+    /// Every recorded sample, in tick order.
+    points: Vec<(i32, [f32; 3])>,
 }
 
 /// Nearest-neighbour lookup from world position to nav place name, built from
@@ -216,8 +241,8 @@ impl PlaceIndex {
             });
             let key = ((p[0] / PLACE_CELL).floor() as i32, (p[1] / PLACE_CELL).floor() as i32);
             let cell = cells.entry(key).or_default();
-            // Keep the index small: skip samples within 24u of one already kept.
-            if !cell.iter().any(|(q, qid)| *qid == id && dist3(*q, p) < 24.0) {
+            // Keep the index small: skip samples within 16u of one already kept.
+            if !cell.iter().any(|(q, qid)| *qid == id && dist3(*q, p) < 16.0) {
                 cell.push((p, id));
             }
         }
@@ -230,6 +255,46 @@ impl PlaceIndex {
     /// flashbang detonations.
     fn lookup(&self, p: [f32; 3], max: f32) -> Option<String> {
         self.nearest(p, max, 2.0).or_else(|| self.nearest(p, max, 0.0))
+    }
+
+    /// The walkable floor directly under `p`: the highest player sample within
+    /// `radius` (flat distance) that is not above `p`. Returns (place, floor z).
+    fn floor_below(&self, p: [f32; 3], radius: f32) -> Option<(String, f32)> {
+        let (cx, cy) = ((p[0] / PLACE_CELL).floor() as i32, (p[1] / PLACE_CELL).floor() as i32);
+        let r = (radius / PLACE_CELL).ceil() as i32;
+        let mut best: Option<(f32, u16)> = None;
+        for dx in -r..=r {
+            for dy in -r..=r {
+                for (q, id) in self.cells.get(&(cx + dx, cy + dy)).into_iter().flatten() {
+                    let flat = ((q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2)).sqrt();
+                    if flat <= radius && q[2] <= p[2] + 16.0 && best.is_none_or(|(bz, _)| q[2] > bz) {
+                        best = Some((q[2], *id));
+                    }
+                }
+            }
+        }
+        best.map(|(z, id)| (self.names[id as usize].clone(), z))
+    }
+
+    /// Downsampled outline of everywhere players walked: one cell per 32u
+    /// square and 96u height band, with its place name. Drawn as the map
+    /// background on lineup pages (no Valve images needed).
+    fn outline(&self) -> Vec<MapCell> {
+        let mut seen: HashMap<(i32, i32, i32), (f32, f32, u16)> = HashMap::new();
+        for pts in self.cells.values() {
+            for (q, id) in pts {
+                let key = ((q[0] / 32.0).floor() as i32, (q[1] / 32.0).floor() as i32, (q[2] / 96.0).floor() as i32);
+                let e = seen.entry(key).or_insert((0.0, 0.0, *id));
+                e.0 += q[2];
+                e.1 += 1.0;
+            }
+        }
+        let mut out: Vec<MapCell> = seen
+            .into_iter()
+            .map(|((x, y, _), (zs, n, id))| MapCell { x, y, z: (zs / n).round() as i32, place: self.names[id as usize].clone() })
+            .collect();
+        out.sort_by_key(|c| (c.z, c.x, c.y));
+        out
     }
 
     fn nearest(&self, p: [f32; 3], max: f32, z_weight: f32) -> Option<String> {
@@ -354,6 +419,7 @@ pub fn analyze(path: &Path) -> Result<DemoAnalysis, DemoError> {
                     if g.tick >= t.last.0 {
                         t.last = (g.tick, p);
                     }
+                    t.points.push((g.tick, p));
                 }
                 None => {
                     by_key.insert(key, trajs.len());
@@ -365,6 +431,7 @@ pub fn analyze(path: &Path) -> Result<DemoAnalysis, DemoError> {
                         first: (g.tick, p),
                         second: None,
                         last: (g.tick, p),
+                        points: vec![(g.tick, p)],
                     });
                 }
             }
@@ -518,6 +585,31 @@ pub fn analyze(path: &Path) -> Result<DemoAnalysis, DemoError> {
             .map(str::to_string);
         let technique = technique(airborne, crouched, walking, speed, throw_strength.as_deref()).map(str::to_string);
 
+        // Landing area. A smoke resting on top of something (door frame,
+        // ledge) takes the name of the floor below it, not of a far-away
+        // sample at the same height.
+        let floor = land.and_then(|l| places.floor_below(l, 96.0));
+        let land_elevation = match (land, &floor) {
+            (Some(l), Some((_, fz))) => Some((l[2] - fz).max(0.0)),
+            _ => None,
+        };
+        let land_place = match (&floor, land_elevation) {
+            (Some((name, _)), Some(e)) if e >= ELEVATED_MIN && grenade != "flash" && grenade != "he" => Some(name.clone()),
+            _ => land.and_then(|l| places.lookup(l, 320.0)),
+        };
+        let trajectory: Vec<[i32; 3]> = traj
+            .map(|t| {
+                let mut pts = t.points.clone();
+                pts.sort_by_key(|(tick, _)| *tick);
+                let n = pts.len();
+                pts.iter()
+                    .enumerate()
+                    .filter(|(i, (tick, _))| *i == 0 || *i + 1 == n || (tick - t.first.0) % 8 == 0)
+                    .map(|(_, (_, p))| [p[0].round() as i32, p[1].round() as i32, p[2].round() as i32])
+                    .collect()
+            })
+            .unwrap_or_default();
+
         let team = sid.and_then(|id| clan.get(&id).cloned());
         let opponent = team.as_ref().and_then(|t| teams.iter().find(|o| *o != t).cloned());
         let spawn_index = sid.and_then(|id| spawn_of.get(&(round.number, id)).copied());
@@ -550,7 +642,9 @@ pub fn analyze(path: &Path) -> Result<DemoAnalysis, DemoError> {
             land,
             detonate_tick,
             throw_place: places.lookup(stand, 160.0),
-            land_place: land.and_then(|l| places.lookup(l, 320.0)),
+            land_place,
+            land_elevation,
+            trajectory,
             spawn_index,
             spawn_distance,
         });
@@ -577,6 +671,7 @@ pub fn analyze(path: &Path) -> Result<DemoAnalysis, DemoError> {
         spawns,
         throws,
         warnings,
+        outline: places.outline(),
     })
 }
 

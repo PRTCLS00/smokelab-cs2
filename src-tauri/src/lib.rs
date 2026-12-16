@@ -94,6 +94,8 @@ pub fn run() {
             commands::set_demo_meta,
             commands::delete_demo_import,
             commands::import_starter_pack,
+            commands::map_outline,
+            commands::promote_observation,
             commands::record_attempt,
             commands::set_level,
             commands::training_overview,
