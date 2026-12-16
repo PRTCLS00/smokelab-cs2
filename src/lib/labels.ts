@@ -117,3 +117,38 @@ export function groupBySpawn<L extends { spawnId?: number | null }>(lineups: L[]
   }
   return m;
 }
+
+/** Valve nav place names, spaced out for reading: "TopofMid" -> "Top of Mid", "CTSpawn" -> "CT Spawn". */
+export function prettyPlace(raw?: string | null): string {
+  if (!raw) return "";
+  let out = "";
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i];
+    const prev = raw[i - 1];
+    const next = raw[i + 1];
+    const up = (x?: string) => !!x && x >= "A" && x <= "Z";
+    const low = (x?: string) => !!x && x >= "a" && x <= "z";
+    const dig = (x?: string) => !!x && x >= "0" && x <= "9";
+    if (i > 0 && up(c) && (low(prev) || dig(prev) || (up(prev) && low(next)))) out += " ";
+    else if (i > 0 && dig(c) && (low(prev) || up(prev))) out += " ";
+    out += c;
+  }
+  return out
+    .split(" ")
+    .flatMap((w) => (w.length > 3 && w.endsWith("of") && up0(w) ? [w.slice(0, -2), "of"] : [w]))
+    .join(" ");
+}
+const up0 = (w: string) => w[0] >= "A" && w[0] <= "Z";
+
+/** Console commands for a private practice server. Standard CS2 cvars. */
+export const PRACTICE_CFG =
+  "sv_cheats 1; bot_kick; mp_warmup_end; mp_freezetime 0; mp_roundtime_defuse 60; mp_buy_anywhere 1; mp_maxmoney 60000; mp_startmoney 60000; sv_infinite_ammo 1; ammo_grenade_limit_total 5; sv_grenade_trajectory_prac_pipreview 1; mp_restartgame 1";
+
+export const GIVE_GRENADE: Record<string, string> = {
+  smoke: "give weapon_smokegrenade",
+  flash: "give weapon_flashbang",
+  molotov: "give weapon_molotov",
+  incendiary: "give weapon_incgrenade",
+  he: "give weapon_hegrenade",
+  decoy: "give weapon_decoy",
+};

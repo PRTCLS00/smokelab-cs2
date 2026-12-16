@@ -42,7 +42,7 @@ export default function Updates() {
 
   return (
     <div className="page">
-      <PageHead title="Updates" sub="The lineup database updates independently from the app, through lineup packs and (from phase 2) parsed pro demos." />
+      <PageHead title="Updates" sub="The lineup database updates independently from the app, through lineup packs and parsed pro demos (Pro Lineups page)." />
       <ErrorLine error={err} />
       <div className="grid cols-3" style={{ marginBottom: 18 }}>
         <div className="panel">
@@ -81,14 +81,14 @@ export default function Updates() {
           <button className="btn small" onClick={exportCoverage}>Save report as Markdown…</button>
         </div>
         <table className="t">
-          <thead><tr><th>Map</th><th>Pool</th><th className="num">T spawns</th><th className="num">CT spawns</th><th className="num">Verified</th><th className="num">Recreated</th><th className="num">Seen in pro demos</th><th className="num">Re-check</th><th className="num">Pro throws</th><th>Spawns without verified instant smoke</th></tr></thead>
+          <thead><tr><th>Map</th><th>Pool</th><th className="num">T spawns</th><th className="num">CT spawns</th><th className="num">Verified</th><th className="num">Recreated</th><th className="num">Seen in pro demos</th><th className="num">Re-check</th><th className="num">Pro demos</th><th className="num">Pro throws</th><th>Spawns without verified instant smoke</th></tr></thead>
           <tbody>
             {cov.data?.map((m) => (
               <tr key={m.mapId}>
                 <td>{m.name}</td><td className="faint">{poolLabel(m.poolStatus)}</td>
                 <td className="num">{m.tSpawns}</td><td className="num">{m.ctSpawns}</td>
                 <td className="num" style={{ color: m.verified ? "var(--ok)" : undefined }}>{m.verified}</td>
-                <td className="num">{m.recreated}</td><td className="num">{m.observed}</td><td className="num">{m.needsRevalidation}</td><td className="num">{m.proObservations}</td>
+                <td className="num">{m.recreated}</td><td className="num">{m.observed}</td><td className="num">{m.needsRevalidation}</td><td className="num">{m.demosParsed}</td><td className="num">{m.proObservations}</td>
                 <td className="faint">{m.tSpawns + m.ctSpawns === 0 ? "No spawns recorded" : m.spawnsWithoutVerifiedInstant.map((s) => `${s.side}${s.spawnNumber}`).join(", ") || "None"}</td>
               </tr>
             ))}

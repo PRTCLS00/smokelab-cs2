@@ -105,6 +105,14 @@ impl Db {
         if f.pro_only == Some(true) {
             push("EXISTS (SELECT 1 FROM pro_observations o WHERE o.lineup_id = l.id)", None, &mut wh, &mut ps);
         }
+        if let Some(days) = f.pro_within_days.filter(|d| *d > 0) {
+            push(
+                "EXISTS (SELECT 1 FROM pro_observations o WHERE o.lineup_id = l.id AND o.match_date >= date('now', '-' || ? || ' days'))",
+                Some(days.into()),
+                &mut wh,
+                &mut ps,
+            );
+        }
         if f.favorites_only == Some(true) {
             push("EXISTS (SELECT 1 FROM favorites fv WHERE fv.lineup_id = l.id)", None, &mut wh, &mut ps);
         }
@@ -493,7 +501,9 @@ pub(crate) fn list_observations_where(
     let sql = format!(
         "SELECT o.id, o.map_id, o.grenade, o.side, o.player, o.steam_id, o.team, o.opponent, o.tournament,
                 o.match_date, o.round_number, o.tick, o.throw_x, o.throw_y, o.throw_z, o.pitch, o.yaw,
-                o.land_x, o.land_y, o.land_z, o.demo_file, o.demo_sha256, o.source_url, l.uuid
+                o.land_x, o.land_y, o.land_z, o.demo_file, o.demo_sha256, o.source_url, l.uuid,
+                o.technique, o.throw_strength, o.airborne, o.crouched, o.speed, o.secs_after_freeze, o.flight_ms,
+                o.throw_place, o.land_place, o.spawn_distance, o.game_build
          FROM pro_observations o LEFT JOIN lineups l ON l.id = o.lineup_id
          WHERE {clause} ORDER BY o.match_date DESC, o.round_number LIMIT 2000"
     );
@@ -524,6 +534,17 @@ pub(crate) fn list_observations_where(
             demo_sha256: r.get(21)?,
             source_url: r.get(22)?,
             lineup_uuid: r.get(23)?,
+            technique: r.get(24)?,
+            throw_strength: r.get(25)?,
+            airborne: r.get::<_, Option<i64>>(26)?.map(|v| v != 0),
+            crouched: r.get::<_, Option<i64>>(27)?.map(|v| v != 0),
+            speed: r.get(28)?,
+            secs_after_freeze: r.get(29)?,
+            flight_ms: r.get(30)?,
+            throw_place: r.get(31)?,
+            land_place: r.get(32)?,
+            spawn_distance: r.get(33)?,
+            game_build: r.get(34)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)

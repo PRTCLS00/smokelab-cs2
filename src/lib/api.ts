@@ -47,6 +47,12 @@ export const api = {
   listObservations: (mapId?: string, unmatchedOnly = false) =>
     call<T.ProObservation[]>("list_observations", { mapId, unmatchedOnly }),
 
+  importDemos: (paths: string[], meta: T.DemoMeta) => call<T.DemoImportResult[]>("import_demos", { paths, meta }),
+  findDemoFiles: (dir: string) => call<string[]>("find_demo_files", { dir }),
+  listDemoImports: () => call<T.DemoImport[]>("list_demo_imports"),
+  setDemoMeta: (id: number, meta: T.DemoMeta) => call<void>("set_demo_meta", { id, meta }),
+  deleteDemoImport: (id: number) => call<number>("delete_demo_import", { id }),
+
   recordAttempt: (lineupId: number, success: boolean, mode: string) =>
     call<T.Progress>("record_attempt", { lineupId, success, mode }),
   setLevel: (lineupId: number, level: T.Level) => call<void>("set_level", { lineupId, level }),

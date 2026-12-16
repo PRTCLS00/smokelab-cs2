@@ -112,6 +112,87 @@ pub fn list_observations(s: S, map_id: Option<String>, unmatched_only: bool) -> 
     db(&s).list_observations(map_id.as_deref(), unmatched_only)
 }
 
+// ------------------------------------------------------------------ pro demos
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DemoProgress {
+    index: usize,
+    total: usize,
+    file_name: String,
+    stage: &'static str,
+}
+
+/// Parse and store demos one after another, off the UI thread. Each file
+/// reports its own result; one bad file doesn't stop the batch.
+#[tauri::command]
+pub async fn import_demos(app: AppHandle, paths: Vec<String>, meta: DemoMeta) -> AppResult<Vec<DemoImportResult>> {
+    let database = app.state::<AppState>().db.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Emitter;
+        let total = paths.len();
+        let mut out = vec![];
+        for (index, p) in paths.iter().enumerate() {
+            let path = PathBuf::from(p);
+            let file_name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.clone());
+            let emit = |stage| {
+                let _ = app.emit("demo-progress", DemoProgress { index, total, file_name: file_name.clone(), stage });
+            };
+            emit("reading");
+            let r = (|| -> AppResult<DemoImportResult> {
+                if !p.to_ascii_lowercase().ends_with(".dem") {
+                    return Err(AppError::invalid("not a .dem file (extract .rar/.zip/.gz archives first)"));
+                }
+                let sha = crate::demo::extract::sha256_file(&path).map_err(|e| AppError::invalid(e.to_string()))?;
+                if database.demo_imported(&sha)? {
+                    return Ok(DemoImportResult { file_name: file_name.clone(), already_imported: true, ..Default::default() });
+                }
+                emit("parsing");
+                let a = crate::demo::analyze(&path).map_err(|e| AppError::invalid(e.to_string()))?;
+                emit("saving");
+                database.import_demo(&a, &meta)
+            })();
+            out.push(r.unwrap_or_else(|e| DemoImportResult { file_name: file_name.clone(), error: Some(e.to_string()), ..Default::default() }));
+        }
+        let _ = app.emit("demo-progress", DemoProgress { index: total, total, file_name: String::new(), stage: "done" });
+        out
+    })
+    .await
+    .map_err(|e| AppError::invalid(format!("demo import stopped: {e}")))
+}
+
+/// Every .dem file in a folder (and up to 3 levels of subfolders).
+#[tauri::command]
+pub fn find_demo_files(dir: String) -> AppResult<Vec<String>> {
+    fn walk(d: &Path, depth: u32, out: &mut Vec<String>) -> std::io::Result<()> {
+        for e in std::fs::read_dir(d)? {
+            let e = e?;
+            let p = e.path();
+            if p.is_dir() && depth < 3 {
+                walk(&p, depth + 1, out)?;
+            } else if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("dem")) {
+                out.push(p.to_string_lossy().into_owned());
+            }
+        }
+        Ok(())
+    }
+    let mut out = vec![];
+    walk(Path::new(&dir), 0, &mut out)?;
+    out.sort();
+    Ok(out)
+}
+#[tauri::command]
+pub fn list_demo_imports(s: S) -> AppResult<Vec<DemoImport>> {
+    db(&s).list_demo_imports()
+}
+#[tauri::command]
+pub fn set_demo_meta(s: S, id: i64, meta: DemoMeta) -> AppResult<()> {
+    db(&s).set_demo_meta(id, &meta)
+}
+#[tauri::command]
+pub fn delete_demo_import(s: S, id: i64) -> AppResult<i64> {
+    db(&s).delete_demo_import(id)
+}
+
 // ------------------------------------------------------------------ learning
 #[tauri::command]
 pub fn record_attempt(s: S, lineup_id: i64, success: bool, mode: String) -> AppResult<Progress> {

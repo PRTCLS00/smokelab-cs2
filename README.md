@@ -4,8 +4,8 @@ A second-monitor companion for learning professional Counter-Strike 2 utility li
 Windows desktop app built with Tauri 2 (Rust), React and TypeScript, with a local SQLite database.
 Offline, no account, no subscription.
 
-> **Status: phase 1 of 4.** The app shell, database, Game State Integration, instant smoke grid,
-> lineup pages, training and a basic lineup editor work. The lineup database ships **empty on purpose**:
+> **Status: phase 2 of 4.** The app shell, database, Game State Integration, instant smoke grid,
+> lineup pages, training, a basic lineup editor and the offline pro demo parser work. The lineup database ships **empty on purpose**:
 > SmokeLab never invents lineups, screenshots or pro statistics. See [docs/CHECKLIST.md](docs/CHECKLIST.md).
 
 ## What it does today
@@ -23,6 +23,9 @@ Offline, no account, no subscription.
   map mastery, Memory mode (hide aim references) and Exam mode.
 - **Lineup packs**: import/export folders of lineups plus media, with duplicate detection. This is the database
   update path until the online feed exists.
+- **Pro demo parser**: drop downloaded `.dem` files on the Pro Lineups page. Every grenade is recorded with
+  player, team, round, throw spot, aim, technique and landing; spawns come from round starts; throws become
+  candidate lineups with a ready setpos/setang to recreate and verify. See [docs/DEMO_PARSING.md](docs/DEMO_PARSING.md).
 - **Coverage report**: per map, destination and spawn, exported as Markdown.
 
 ## What it will never do
@@ -35,6 +38,7 @@ in-game markers, automated aiming/movement/throws or anti-cheat bypasses. GSI is
 
 - [Installation](docs/INSTALL.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Pro demo parsing](docs/DEMO_PARSING.md)
 - [Lineup pack format](docs/PACK_FORMAT.md)
 - [Map pool sources](docs/MAP_POOL.md)
 - [Development checklist and roadmap](docs/CHECKLIST.md)
@@ -50,3 +54,7 @@ npm test                # frontend tests
 cd src-tauri && cargo test
 npm run tauri build     # Windows installers (on Windows)
 ```
+
+## Third-party code
+
+Demo parsing uses [awpy](https://github.com/pnxenopoulos/awpy) by Peter Xenopoulos, MIT licence.

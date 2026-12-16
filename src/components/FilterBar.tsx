@@ -79,6 +79,7 @@ export function FilterBar({ value, onChange, hide = [] }: {
       <select value={statusId} onChange={(e) => set({ statuses: STATUS_OPTS.find((o) => o.id === e.target.value)?.statuses })}>
         {STATUS_OPTS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
       </select>
+      <label className="check" title="Uses the match dates you entered for imported demos"><input type="checkbox" checked={!!value.proWithinDays} onChange={(e) => set({ proWithinDays: e.target.checked ? 90 : undefined })} /> Pros used it in the last 90 days</label>
       {show("proOnly") && (
         <label className="check"><input type="checkbox" checked={!!value.proOnly} onChange={(e) => set({ proOnly: e.target.checked || undefined })} /> Pro-used only</label>
       )}

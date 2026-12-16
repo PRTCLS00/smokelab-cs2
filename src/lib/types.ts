@@ -71,6 +71,7 @@ export interface LineupFilter {
   maxDifficulty?: number;
   statuses?: Status[];
   proOnly?: boolean;
+  proWithinDays?: number;
   favoritesOnly?: boolean;
   hideMastered?: boolean;
   unmasteredOnly?: boolean;
@@ -143,6 +144,80 @@ export interface ProObservation {
   demoFile?: string | null;
   sourceUrl?: string | null;
   lineupUuid?: string | null;
+  throwX?: number | null;
+  throwY?: number | null;
+  throwZ?: number | null;
+  pitch?: number | null;
+  yaw?: number | null;
+  landX?: number | null;
+  landY?: number | null;
+  landZ?: number | null;
+  demoSha256?: string | null;
+  // Read from the demo (phase 2)
+  technique?: string | null;
+  throwStrength?: string | null;
+  airborne?: boolean | null;
+  crouched?: boolean | null;
+  speed?: number | null;
+  secsAfterFreeze?: number | null;
+  flightMs?: number | null;
+  throwPlace?: string | null;
+  landPlace?: string | null;
+  spawnDistance?: number | null;
+  gameBuild?: number | null;
+}
+
+/** What a demo doesn't record, supplied by you. */
+export interface DemoMeta {
+  tournament?: string | null;
+  matchDate?: string | null;
+  sourceUrl?: string | null;
+}
+
+export interface DemoImport {
+  id: number;
+  sha256: string;
+  fileName: string;
+  mapId: string;
+  serverName?: string | null;
+  gameBuild?: number | null;
+  teamA?: string | null;
+  teamB?: string | null;
+  tournament?: string | null;
+  matchDate?: string | null;
+  sourceUrl?: string | null;
+  rounds: number;
+  throws: number;
+  spawnsAdded: number;
+  lineupsCreated: number;
+  lineupsMatched: number;
+  importedAt: string;
+}
+
+export interface DemoImportResult {
+  fileName: string;
+  mapId?: string | null;
+  demoImportId?: number | null;
+  alreadyImported: boolean;
+  teams: string[];
+  rounds: number;
+  throws: number;
+  observationsAdded: number;
+  lineupsCreated: number;
+  lineupsMatched: number;
+  unlinked: number;
+  instantCandidates: number;
+  spawnsAdded: number;
+  spawnsSeen: number;
+  warnings: string[];
+  error?: string | null;
+}
+
+export interface DemoProgress {
+  index: number;
+  total: number;
+  fileName: string;
+  stage: "reading" | "parsing" | "saving" | "done";
 }
 
 export interface Progress {
@@ -243,6 +318,7 @@ export interface MapCoverage {
   needsRevalidation: number;
   outdated: number;
   proObservations: number;
+  demosParsed: number;
   withScreenshots: number;
   spawnsWithoutVerifiedInstant: SpawnRef[];
   destinations: DestinationCoverage[];

@@ -94,6 +94,8 @@ pub struct LineupFilter {
     pub max_difficulty: Option<i64>,
     pub statuses: Option<Vec<String>>,
     pub pro_only: Option<bool>,
+    /// Only lineups a pro used within this many days (by the match dates you entered).
+    pub pro_within_days: Option<i64>,
     pub favorites_only: Option<bool>,
     pub hide_mastered: Option<bool>,
     pub unmastered_only: Option<bool>,
@@ -183,6 +185,29 @@ pub struct ProObservation {
     pub demo_sha256: Option<String>,
     pub source_url: Option<String>,
     pub lineup_uuid: Option<String>,
+    // Phase 2 demo facts (absent in packs made before phase 2).
+    #[serde(default)]
+    pub technique: Option<String>,
+    #[serde(default)]
+    pub throw_strength: Option<String>,
+    #[serde(default)]
+    pub airborne: Option<bool>,
+    #[serde(default)]
+    pub crouched: Option<bool>,
+    #[serde(default)]
+    pub speed: Option<f64>,
+    #[serde(default)]
+    pub secs_after_freeze: Option<f64>,
+    #[serde(default)]
+    pub flight_ms: Option<i64>,
+    #[serde(default)]
+    pub throw_place: Option<String>,
+    #[serde(default)]
+    pub land_place: Option<String>,
+    #[serde(default)]
+    pub spawn_distance: Option<f64>,
+    #[serde(default)]
+    pub game_build: Option<i64>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -298,6 +323,7 @@ pub struct MapCoverage {
     pub needs_revalidation: i64,
     pub outdated: i64,
     pub pro_observations: i64,
+    pub demos_parsed: i64,
     pub with_screenshots: i64,
     pub spawns_without_verified_instant: Vec<SpawnRef>,
     pub destinations: Vec<DestinationCoverage>,
@@ -372,4 +398,58 @@ pub fn check_enum(field: &str, value: &str, allowed: &[&str]) -> crate::error::A
     } else {
         Err(crate::error::AppError::invalid(format!("invalid {field}: {value}")))
     }
+}
+
+/// What the person knows about a demo that the demo itself does not record.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DemoMeta {
+    pub tournament: Option<String>,
+    pub match_date: Option<String>,
+    pub source_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DemoImport {
+    pub id: i64,
+    pub sha256: String,
+    pub file_name: String,
+    pub map_id: String,
+    pub server_name: Option<String>,
+    pub game_build: Option<i64>,
+    pub team_a: Option<String>,
+    pub team_b: Option<String>,
+    pub tournament: Option<String>,
+    pub match_date: Option<String>,
+    pub source_url: Option<String>,
+    pub rounds: i64,
+    pub throws: i64,
+    pub spawns_added: i64,
+    pub lineups_created: i64,
+    pub lineups_matched: i64,
+    pub imported_at: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DemoImportResult {
+    pub file_name: String,
+    pub map_id: Option<String>,
+    pub demo_import_id: Option<i64>,
+    /// The same file (by SHA-256) was imported before; nothing changed.
+    pub already_imported: bool,
+    pub teams: Vec<String>,
+    pub rounds: i64,
+    pub throws: i64,
+    pub observations_added: i64,
+    pub lineups_created: i64,
+    pub lineups_matched: i64,
+    /// Throws kept as observations only (moving throws seen once).
+    pub unlinked: i64,
+    pub instant_candidates: i64,
+    pub spawns_added: i64,
+    pub spawns_seen: i64,
+    pub warnings: Vec<String>,
+    pub error: Option<String>,
 }
