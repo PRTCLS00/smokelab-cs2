@@ -189,6 +189,10 @@ pub fn set_demo_meta(s: S, id: i64, meta: DemoMeta) -> AppResult<()> {
     db(&s).set_demo_meta(id, &meta)
 }
 #[tauri::command]
+pub fn import_starter_pack(s: S) -> AppResult<Vec<DemoImportResult>> {
+    db(&s).import_starter()
+}
+#[tauri::command]
 pub fn delete_demo_import(s: S, id: i64) -> AppResult<i64> {
     db(&s).delete_demo_import(id)
 }

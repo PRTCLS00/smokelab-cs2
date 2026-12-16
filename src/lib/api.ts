@@ -52,6 +52,7 @@ export const api = {
   listDemoImports: () => call<T.DemoImport[]>("list_demo_imports"),
   setDemoMeta: (id: number, meta: T.DemoMeta) => call<void>("set_demo_meta", { id, meta }),
   deleteDemoImport: (id: number) => call<number>("delete_demo_import", { id }),
+  importStarterPack: () => call<T.DemoImportResult[]>("import_starter_pack"),
 
   recordAttempt: (lineupId: number, success: boolean, mode: string) =>
     call<T.Progress>("record_attempt", { lineupId, success, mode }),

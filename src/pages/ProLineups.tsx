@@ -20,6 +20,13 @@ export default function ProLineups() {
         sub="Lineups backed by throws found in parsed professional demos. Usage counts are computed from those throws, never typed in. Every new one starts as “Seen in pro demo” until you recreate it in-game."
       />
       <DemoImportPanel onImported={reload} />
+      {demos.data && demos.data.length < 3 && (
+        <div className="callout" style={{ marginTop: 12 }}>
+          SmokeLab comes with three parsed pro matches: B8 vs Vitality on Mirage (IEM Atlanta 2026), 9z vs PARIVISION on Inferno (XSE Pro League 2026)
+          and RED Canids vs 9z on Nuke (BetBoom RUSH B! Summit 2026).{" "}
+          <button className="btn small" onClick={async () => { await api.importStarterPack(); reload(); }}>Load the built-in pro matches</button>
+        </div>
+      )}
       <div style={{ height: 18 }} />
       <FilterBar value={f} onChange={setF} hide={["proOnly"]} />
       <ErrorLine error={lineups.error || unmatched.error || demos.error} />
